@@ -67,16 +67,6 @@ func (c *HTTPClient) decodeToolResult(res *wireResponse, usage *Usage) ToolResul
 	return out
 }
 
-// post performs the non-streaming request, returning the parsed
-// response (whose Usage is normalized on demand by callers).
-func (c *HTTPClient) post(ctx context.Context, method, path string, body []byte) (*wireResponse, *Usage, error) {
-	resp, err := c.postOnce(ctx, method, path, body)
-	if err != nil {
-		return nil, nil, err
-	}
-	return resp, normalizeUsage(resp.Usage), nil
-}
-
 // messageContent extracts the text content from a chat message,
 // handling plain-string, nil, and array-of-blocks content.
 func messageContent(m wireMessage) (string, error) {
