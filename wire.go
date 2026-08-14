@@ -1,6 +1,9 @@
 package llmkit
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"unicode/utf8"
+)
 
 type wireCacheControl struct {
 	Type string `json:"type"`
@@ -188,4 +191,16 @@ func normalizeUsage(u *wireUsage) *Usage {
 		out.CacheMissTokens = u.PromptTokens
 	}
 	return out
+}
+
+// truncate shortens s to at most n bytes without splitting a multi-byte
+// rune, appending "..." when truncation happened.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n-- // don't split a multi-byte rune
+	}
+	return s[:n] + "..."
 }
