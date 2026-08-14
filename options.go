@@ -1,0 +1,67 @@
+package llmkit
+
+import (
+	"context"
+	"time"
+)
+
+// Option customizes a Client at construction time.
+type Option func(*HTTPClient)
+
+// WithTemperature sets the sampling temperature. Use 0 for
+// deterministic outputs (JSON extraction, classification); ~0.4 for
+// prose.
+func WithTemperature(temp float64) Option {
+	return func(c *HTTPClient) { c.temperature = temp }
+}
+
+// WithStall sets how long the response body may produce no bytes
+// before a streamed call is aborted (keep-alive comments count as
+// output; the pre-header phase is bounded only by the caller's
+// context). Values <= 0 select the 2-minute default.
+func WithStall(d time.Duration) Option {
+	return func(c *HTTPClient) { c.stall = d }
+}
+
+// WithSessionID sets the OpenRouter session_id sticky-routing key.
+// Empty disables it.
+func WithSessionID(id string) Option {
+	return func(c *HTTPClient) { c.sessionID = id }
+}
+
+// WithRetries enables retries on 429/5xx responses with exponential
+// backoff and jitter. n <= 0 disables retries (the default).
+func WithRetries(n int) Option {
+	return func(c *HTTPClient) { c.maxRetries = n }
+}
+
+// WithBackoff overrides the retry backoff bounds (defaults 1s base,
+// 30s max). Only meaningful together with WithRetries.
+func WithBackoff(base, max time.Duration) Option {
+	return func(c *HTTPClient) { c.baseBackoff, c.maxBackoff = base, max }
+}
+
+// WithJSONMode requests JSON object output via response_format.
+func WithJSONMode() Option {
+	return func(c *HTTPClient) { c.jsonMode = true }
+}
+
+// AuditEvent describes one completed call for auditing.
+type AuditEvent struct {
+	Method           string // "Chat", "ChatHistory", "ChatWithTools", "Embed"
+	Model            string
+	PromptTokens     int
+	CompletionTokens int
+	Duration         time.Duration
+	Err              error
+}
+
+// AuditFunc observes every completed call. Persistence and redaction
+// are the caller's business.
+type AuditFunc func(ctx context.Context, e AuditEvent)
+
+// WithAudit registers an observer invoked after every call, successful
+// or not.
+func WithAudit(fn AuditFunc) Option {
+	return func(c *HTTPClient) { c.audit = fn }
+}
