@@ -41,6 +41,14 @@ func WithBackoff(base, max time.Duration) Option {
 	return func(c *HTTPClient) { c.baseBackoff, c.maxBackoff = base, max }
 }
 
+// WithLabel tags every log line emitted for this client with the given
+// label, e.g. "llmkit Chat [eval]: ...". Use one client per application
+// phase (eval, dedup, discover) so interleaved log output stays
+// attributable.
+func WithLabel(label string) Option {
+	return func(c *HTTPClient) { c.label = label }
+}
+
 // WithJSONMode requests JSON object output via response_format.
 func WithJSONMode() Option {
 	return func(c *HTTPClient) { c.jsonMode = true }

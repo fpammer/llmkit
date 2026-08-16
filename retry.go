@@ -82,7 +82,7 @@ func (c *HTTPClient) postOnce(ctx context.Context, method, path string, body []b
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		log.Printf("llmkit %s: model=%s http do: %v", method, c.model, err)
+		log.Printf("%s: model=%s http do: %v", c.tag(method), c.model, err)
 		return nil, nil, &retryableError{err: fmt.Errorf("llmkit http: %w", err)}
 	}
 	defer resp.Body.Close()
@@ -99,8 +99,7 @@ func (c *HTTPClient) postOnce(ctx context.Context, method, path string, body []b
 	}
 	if resp.StatusCode >= 400 {
 		b, _ := io.ReadAll(resp.Body)
-		log.Printf("llmkit %s: model=%s status=%d body=%s",
-			method, c.model, resp.StatusCode, truncate(string(b), 500))
+		log.Printf("%s: model=%s status=%d body=%s", c.tag(method), c.model, resp.StatusCode, truncate(string(b), 500))
 		return nil, nil, fmt.Errorf("llmkit api status %d: %s", resp.StatusCode, truncate(string(b), 500))
 	}
 	var out wireResponse

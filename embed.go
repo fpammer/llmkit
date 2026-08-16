@@ -46,13 +46,13 @@ func (c *HTTPClient) Embed(ctx context.Context, model, text string) (EmbedResult
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		log.Printf("llmkit Embed: model=%s http do: %v", model, err)
+		log.Printf("%s: model=%s http do: %v", c.tag("Embed"), model, err)
 		return EmbedResult{}, fmt.Errorf("llmkit http: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		b, _ := io.ReadAll(resp.Body)
-		log.Printf("llmkit Embed: model=%s status=%d body=%s", model, resp.StatusCode, truncate(string(b), 500))
+		log.Printf("%s: model=%s status=%d body=%s", c.tag("Embed"), model, resp.StatusCode, truncate(string(b), 500))
 		return EmbedResult{}, fmt.Errorf("llmkit api status %d: %s", resp.StatusCode, truncate(string(b), 500))
 	}
 	var out embedResponse

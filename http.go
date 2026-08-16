@@ -21,8 +21,20 @@ type HTTPClient struct {
 	baseBackoff time.Duration
 	maxBackoff  time.Duration
 	jsonMode    bool
+	label       string
 	audit       AuditFunc
 	http        *http.Client
+}
+
+// tag returns the log prefix for a call to method, including the
+// client label (set via WithLabel) when present, e.g.
+// "llmkit Chat [eval]". Labels let multi-client applications attribute
+// log lines to the calling phase.
+func (c *HTTPClient) tag(method string) string {
+	if c.label != "" {
+		return "llmkit " + method + " [" + c.label + "]"
+	}
+	return "llmkit " + method
 }
 
 // New constructs a client pointing at an OpenAI-compatible base URL

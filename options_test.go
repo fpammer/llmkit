@@ -54,3 +54,14 @@ func TestOptionsApplied(t *testing.T) {
 		t.Errorf("trailing slash not trimmed: %q", c.baseURL)
 	}
 }
+
+func TestWithLabelTagsLogLines(t *testing.T) {
+	c := New("http://localhost:11434/v1", "k", "m", WithLabel("eval"))
+	if got := c.tag("Chat"); got != "llmkit Chat [eval]" {
+		t.Errorf("tag = %q, want %q", got, "llmkit Chat [eval]")
+	}
+	c2 := New("http://localhost:11434/v1", "k", "m")
+	if got := c2.tag("ChatHistory"); got != "llmkit ChatHistory" {
+		t.Errorf("unlabeled tag = %q, want %q", got, "llmkit ChatHistory")
+	}
+}
