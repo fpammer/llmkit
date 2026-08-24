@@ -54,6 +54,14 @@ func WithJSONMode() Option {
 	return func(c *HTTPClient) { c.jsonMode = true }
 }
 
+// WithToolChoice forces every request from this client to call the
+// named function (OpenAI tool_choice object form). Empty means auto.
+func WithToolChoice(name string) Option {
+	return func(c *HTTPClient) {
+		c.toolChoice = name
+	}
+}
+
 // AuditEvent describes one completed call for auditing.
 type AuditEvent struct {
 	Method           string // "Chat", "ChatHistory", "ChatWithTools", "Embed"

@@ -21,6 +21,11 @@ type wireToolFunction struct {
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
 }
 
+type wireToolChoice struct {
+	Type     string           `json:"type"`
+	Function wireToolFunction `json:"function"`
+}
+
 type wireToolDef struct {
 	Type     string           `json:"type"`
 	Function wireToolFunction `json:"function"`
@@ -59,6 +64,7 @@ type wireRequest struct {
 	Messages       []wireMessage       `json:"messages"`
 	Temperature    float64             `json:"temperature"`
 	Tools          []wireToolDef       `json:"tools,omitempty"`
+	ToolChoice     *wireToolChoice     `json:"tool_choice,omitempty"`
 	Stream         bool                `json:"stream,omitempty"`
 	StreamOptions  *wireStreamOptions  `json:"stream_options,omitempty"`
 	ResponseFormat *wireResponseFormat `json:"response_format,omitempty"`
@@ -166,6 +172,9 @@ func buildRequestBody(c *HTTPClient, msgs []wireMessage, stream bool) []byte {
 	}
 	if c.jsonMode {
 		req.ResponseFormat = &wireResponseFormat{Type: "json_object"}
+	}
+	if c.toolChoice != "" {
+		req.ToolChoice = &wireToolChoice{Type: "function", Function: wireToolFunction{Name: c.toolChoice}}
 	}
 	raw, _ := json.Marshal(req) // wire types are marshal-safe by construction
 	return raw

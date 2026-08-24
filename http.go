@@ -21,6 +21,7 @@ type HTTPClient struct {
 	baseBackoff time.Duration
 	maxBackoff  time.Duration
 	jsonMode    bool
+	toolChoice  string
 	label       string
 	audit       AuditFunc
 	http        *http.Client

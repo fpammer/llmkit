@@ -35,6 +35,9 @@ func (c *HTTPClient) ChatWithTools(ctx context.Context, system string, msgs []Me
 	if c.jsonMode {
 		req.ResponseFormat = &wireResponseFormat{Type: "json_object"}
 	}
+	if c.toolChoice != "" {
+		req.ToolChoice = &wireToolChoice{Type: "function", Function: wireToolFunction{Name: c.toolChoice}}
+	}
 	raw, err := json.Marshal(req)
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("marshal request: %w", err)
@@ -56,7 +59,7 @@ func (c *HTTPClient) decodeToolResult(res *wireResponse, usage *Usage) ToolResul
 		return ToolResult{}
 	}
 	content, _ := messageContent(res.Choices[0].Message)
-	out := ToolResult{Content: content}
+	out := ToolResult{Content: content, Usage: usage}
 	for _, tc := range res.Choices[0].Message.ToolCalls {
 		out.ToolCalls = append(out.ToolCalls, ToolCall{
 			ID:   tc.ID,

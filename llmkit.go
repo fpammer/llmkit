@@ -52,6 +52,7 @@ type ToolDefinition struct {
 type ToolResult struct {
 	Content   string
 	ToolCalls []ToolCall
+	Usage     *Usage
 }
 
 // Usage is the token accounting for one call, normalized across the

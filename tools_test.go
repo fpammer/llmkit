@@ -3,6 +3,7 @@ package llmkit
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -83,6 +84,50 @@ func TestChatWithToolsAPIError(t *testing.T) {
 	_, err := c.ChatWithTools(context.Background(), "", []Message{{Role: "user", Content: "hi"}}, nil)
 	if err == nil || !strings.Contains(err.Error(), "bad model") {
 		t.Fatalf("err = %v, want api error", err)
+	}
+}
+
+func TestChatWithToolsUsage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"hi"}}],
+			"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "k", "m")
+	res, err := c.ChatWithTools(context.Background(), "s", []Message{{Role: "user", Content: "u"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Usage == nil || res.Usage.TotalTokens != 15 {
+		t.Fatalf("usage = %+v, want TotalTokens 15", res.Usage)
+	}
+}
+
+func TestWithToolChoice(t *testing.T) {
+	var body []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","tool_calls":[
+			{"id":"1","type":"function","function":{"name":"report","arguments":"{}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "k", "m", WithToolChoice("report"))
+	_, err := c.ChatWithTools(context.Background(), "s", []Message{{Role: "user", Content: "u"}},
+		[]ToolDefinition{{Name: "report", Description: "d", Parameters: json.RawMessage(`{}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var req struct {
+		ToolChoice *struct {
+			Type     string `json:"type"`
+			Function struct{ Name string } `json:"function"`
+		} `json:"tool_choice"`
+	}
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.ToolChoice == nil || req.ToolChoice.Function.Name != "report" {
+		t.Fatalf("tool_choice = %+v, want forced function report", req.ToolChoice)
 	}
 }
 
