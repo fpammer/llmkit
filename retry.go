@@ -102,15 +102,24 @@ func (c *HTTPClient) postOnce(ctx context.Context, method, path string, body []b
 		log.Printf("%s: model=%s status=%d body=%s", c.tag(method), c.model, resp.StatusCode, truncate(string(b), 500))
 		return nil, nil, fmt.Errorf("llmkit api status %d: %s", resp.StatusCode, truncate(string(b), 500))
 	}
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read response: %w", err)
+	}
 	var out wireResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, nil, fmt.Errorf("parse response: %w", err)
 	}
 	if out.Error != nil && out.Error.Message != "" {
 		return nil, nil, fmt.Errorf("llmkit error: %s", out.Error.Message)
 	}
 	if len(out.Choices) == 0 {
-		return nil, nil, fmt.Errorf("llmkit returned no choices")
+		var env wireEnvelope
+		if err := json.Unmarshal(raw, &env); err == nil && env.Data != nil && len(env.Data.Choices) > 0 {
+			out = *env.Data
+		} else {
+			return nil, nil, fmt.Errorf("llmkit returned no choices")
+		}
 	}
 	return &out, normalizeUsage(out.Usage), nil
 }

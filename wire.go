@@ -96,6 +96,10 @@ type wireResponse struct {
 	Error   *wireAPIError `json:"error,omitempty"`
 }
 
+type wireEnvelope struct {
+	Data *wireResponse `json:"data"`
+}
+
 type wireAPIError struct {
 	Message string `json:"message"`
 	Type    string `json:"type"`

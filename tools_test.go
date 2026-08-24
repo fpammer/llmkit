@@ -73,6 +73,27 @@ func TestChatWithToolsNoChoices(t *testing.T) {
 	}
 }
 
+func TestChatWithToolsDataEnvelope(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"choices":[{"message":{"role":"assistant","content":"hi"}}],` +
+			`"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}},"success":true}`))
+	}))
+	defer srv.Close()
+
+	c := New(srv.URL, "k", "m")
+	res, err := c.ChatWithTools(context.Background(), "", []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatalf("chatWithTools: %v", err)
+	}
+	if res.Content != "hi" {
+		t.Fatalf("content = %q", res.Content)
+	}
+	if res.Usage == nil || res.Usage.TotalTokens != 15 {
+		t.Fatalf("usage = %+v, want TotalTokens 15", res.Usage)
+	}
+}
+
 func TestChatWithToolsAPIError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -119,7 +140,7 @@ func TestWithToolChoice(t *testing.T) {
 	}
 	var req struct {
 		ToolChoice *struct {
-			Type     string `json:"type"`
+			Type     string                `json:"type"`
 			Function struct{ Name string } `json:"function"`
 		} `json:"tool_choice"`
 	}
