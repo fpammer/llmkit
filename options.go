@@ -49,6 +49,25 @@ func WithLabel(label string) Option {
 	return func(c *HTTPClient) { c.label = label }
 }
 
+// WithUserAgent overrides the User-Agent header sent on every request.
+// The default identifies the library: "llmkit/<version>". Set this to
+// your application's name and version so providers can attribute
+// traffic, e.g. "myapp/1.2.3".
+func WithUserAgent(ua string) Option {
+	return func(c *HTTPClient) { c.userAgent = ua }
+}
+
+// WithAppInfo sets application attribution for OpenRouter: the X-Title
+// and HTTP-Referer headers, used for app ranking on the OpenRouter
+// leaderboard. Only sent to openrouter.ai; ignored by every other
+// provider.
+func WithAppInfo(title, url string) Option {
+	return func(c *HTTPClient) {
+		c.appTitle = title
+		c.appURL = url
+	}
+}
+
 // WithJSONMode requests JSON object output via response_format.
 func WithJSONMode() Option {
 	return func(c *HTTPClient) { c.jsonMode = true }

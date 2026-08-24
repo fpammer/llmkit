@@ -63,6 +63,7 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
+	c.setIdentityHeaders(req.Header)
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}

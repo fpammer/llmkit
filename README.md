@@ -11,6 +11,10 @@ A streaming LLM client for Go that I use in my personal projects.
   `cache_control` marker for OpenRouter/DeepSeek (skipped for
   api.openai.com, which manages caching itself); `session_id` sticky
   routing for OpenRouter.
+- **Identifies itself** — every request sends a `User-Agent` of
+  `llmkit/<version>` (from Go build info) unless overridden with
+  `WithUserAgent`; `WithAppInfo` adds OpenRouter's `X-Title` /
+  `HTTP-Referer` attribution headers on openrouter.ai only.
 - **Optional retries** on 429/5xx with exponential backoff, jitter, and
   `Retry-After` honored.
 - **Optional audit hook** — observe every completed call for logging or
@@ -58,6 +62,8 @@ type Client interface {
 | `WithTemperature(f)` | `0.4` | Sampling temperature (0 for JSON/classification) |
 | `WithStall(d)` | `2m` | No-output window before aborting a stream |
 | `WithSessionID(s)` | `""` | OpenRouter sticky-routing key |
+| `WithUserAgent(ua)` | `"llmkit/<version>"` | User-Agent sent on every request |
+| `WithAppInfo(title, url)` | off | OpenRouter `X-Title` / `HTTP-Referer` attribution |
 | `WithRetries(n)` | `0` (off) | Retry count on 429/5xx |
 | `WithBackoff(base, max)` | `1s, 30s` | Retry backoff bounds |
 | `WithJSONMode()` | off | Request JSON object output |

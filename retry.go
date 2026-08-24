@@ -77,6 +77,7 @@ func (c *HTTPClient) postOnce(ctx context.Context, method, path string, body []b
 		return nil, nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	c.setIdentityHeaders(req.Header)
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}

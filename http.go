@@ -3,7 +3,9 @@ package llmkit
 import (
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,8 +25,55 @@ type HTTPClient struct {
 	jsonMode    bool
 	toolChoice  string
 	label       string
+	userAgent   string
+	appTitle    string
+	appURL      string
 	audit       AuditFunc
 	http        *http.Client
+}
+
+// llmkitVersion resolves this package's version once per process from
+// Go build info: the module version when installed as a dependency,
+// "(devel)"-style builds fall back to "dev".
+var llmkitVersion = sync.OnceValue(func() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "dev"
+	}
+	if info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	for _, dep := range info.Deps {
+		if dep.Replace == nil && dep.Path == "github.com/fpammer/llmkit" && dep.Version != "" {
+			return dep.Version
+		}
+	}
+	return "dev"
+})
+
+// userAgentOrDefault returns the User-Agent string for this client:
+// WithUserAgent's value when set, otherwise "llmkit/<version>".
+func (c *HTTPClient) userAgentOrDefault() string {
+	if c.userAgent != "" {
+		return c.userAgent
+	}
+	return "llmkit/" + llmkitVersion()
+}
+
+// setIdentityHeaders stamps the client-identity headers onto a request:
+// the User-Agent always, and the OpenRouter attribution headers
+// (X-Title, HTTP-Referer) only when talking to openrouter.ai, where
+// they are meaningful — other providers would see them as noise.
+func (c *HTTPClient) setIdentityHeaders(h http.Header) {
+	h.Set("User-Agent", c.userAgentOrDefault())
+	if c.host == "openrouter.ai" {
+		if c.appTitle != "" {
+			h.Set("X-Title", c.appTitle)
+		}
+		if c.appURL != "" {
+			h.Set("HTTP-Referer", c.appURL)
+		}
+	}
 }
 
 // tag returns the log prefix for a call to method, including the

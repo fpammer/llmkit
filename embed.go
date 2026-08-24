@@ -41,6 +41,7 @@ func (c *HTTPClient) Embed(ctx context.Context, model, text string) (EmbedResult
 		return EmbedResult{}, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	c.setIdentityHeaders(req.Header)
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
