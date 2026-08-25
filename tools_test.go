@@ -203,3 +203,37 @@ func TestEmbedEmptyDataIsError(t *testing.T) {
 		t.Fatal("expected error for empty data")
 	}
 }
+
+func TestChatWithToolsTruncatedFlag(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"partial answ"},"finish_reason":"length"}]}`))
+	}))
+	defer srv.Close()
+
+	c := New(srv.URL, "k", "m")
+	res, err := c.ChatWithTools(context.Background(), "", []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatalf("chatWithTools: %v", err)
+	}
+	if res.Content != "partial answ" || !res.Truncated {
+		t.Fatalf("res = %+v", res)
+	}
+}
+
+func TestChatWithToolsNotTruncatedOnStop(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"full"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+
+	c := New(srv.URL, "k", "m")
+	res, err := c.ChatWithTools(context.Background(), "", []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatalf("chatWithTools: %v", err)
+	}
+	if res.Truncated {
+		t.Fatalf("res.Truncated = true on finish_reason=stop")
+	}
+}

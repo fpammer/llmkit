@@ -67,6 +67,10 @@ func (c *HTTPClient) decodeToolResult(res *wireResponse, usage *Usage) ToolResul
 			Args: json.RawMessage(tc.Function.Arguments),
 		})
 	}
+	switch res.Choices[0].FinishReason {
+	case "length", "content_filter":
+		out.Truncated = true
+	}
 	return out
 }
 
