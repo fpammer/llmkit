@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"time"
 )
@@ -47,13 +46,11 @@ func (c *HTTPClient) Embed(ctx context.Context, model, text string) (EmbedResult
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		log.Printf("%s: model=%s http do: %v", c.tag("Embed"), model, err)
 		return EmbedResult{}, fmt.Errorf("llmkit http: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		b, _ := io.ReadAll(resp.Body)
-		log.Printf("%s: model=%s status=%d body=%s", c.tag("Embed"), model, resp.StatusCode, truncate(string(b), 500))
 		return EmbedResult{}, fmt.Errorf("llmkit api status %d: %s", resp.StatusCode, truncate(string(b), 500))
 	}
 	var out embedResponse
@@ -64,6 +61,6 @@ func (c *HTTPClient) Embed(ctx context.Context, model, text string) (EmbedResult
 		return EmbedResult{}, fmt.Errorf("llmkit empty embed response")
 	}
 	res := EmbedResult{Vector: out.Data[0].Embedding, Tokens: out.Usage.PromptTokens}
-	c.auditCall(ctx, "Embed", &Usage{PromptTokens: out.Usage.PromptTokens}, time.Since(start), nil)
+	c.auditCall(ctx, "Embed", &Usage{PromptTokens: out.Usage.PromptTokens}, time.Since(start), false, nil)
 	return res, nil
 }

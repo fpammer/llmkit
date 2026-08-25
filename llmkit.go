@@ -66,10 +66,13 @@ type Usage struct {
 	CacheMissTokens  int
 }
 
-// Result is the outcome of one streamed chat call.
+// Result is the outcome of one streamed chat call. Truncated reports
+// finish_reason "length" or "content_filter": Text is present but
+// incomplete.
 type Result struct {
-	Text  string
-	Usage *Usage
+	Text      string
+	Usage     *Usage
+	Truncated bool
 }
 
 // EmbedResult is the outcome of one embeddings call.

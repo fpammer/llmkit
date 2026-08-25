@@ -41,10 +41,9 @@ func WithBackoff(base, max time.Duration) Option {
 	return func(c *HTTPClient) { c.baseBackoff, c.maxBackoff = base, max }
 }
 
-// WithLabel tags every log line emitted for this client with the given
-// label, e.g. "llmkit Chat [eval]: ...". Use one client per application
-// phase (eval, dedup, discover) so interleaved log output stays
-// attributable.
+// WithLabel attaches the given label to every AuditEvent emitted for
+// this client. Use one client per application phase (eval, dedup,
+// discover) so interleaved audit output stays attributable.
 func WithLabel(label string) Option {
 	return func(c *HTTPClient) { c.label = label }
 }
@@ -85,9 +84,12 @@ func WithToolChoice(name string) Option {
 type AuditEvent struct {
 	Method           string // "Chat", "ChatHistory", "ChatWithTools", "Embed"
 	Model            string
+	Label            string // client label set via WithLabel, if any
 	PromptTokens     int
 	CompletionTokens int
+	Usage            *Usage // full token accounting when the provider reported it
 	Duration         time.Duration
+	Truncated        bool
 	Err              error
 }
 

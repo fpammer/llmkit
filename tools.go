@@ -42,13 +42,13 @@ func (c *HTTPClient) ChatWithTools(ctx context.Context, system string, msgs []Me
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("marshal request: %w", err)
 	}
-	res, usage, err := c.post(ctx, "ChatWithTools", "/chat/completions", raw)
+	res, usage, err := c.post(ctx, "/chat/completions", raw)
 	if err != nil {
-		c.auditCall(ctx, "ChatWithTools", nil, time.Since(start), err)
+		c.auditCall(ctx, "ChatWithTools", nil, time.Since(start), false, err)
 		return ToolResult{}, err
 	}
 	out := c.decodeToolResult(res, usage)
-	c.auditCall(ctx, "ChatWithTools", usage, time.Since(start), nil)
+	c.auditCall(ctx, "ChatWithTools", usage, time.Since(start), false, nil)
 	return out, nil
 }
 

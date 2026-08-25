@@ -462,22 +462,59 @@ func TestChatErrorChunkEmptyMessage(t *testing.T) {
 	}
 }
 
-func TestChatContentFilterTruncationLogged(t *testing.T) {
+func TestChatTruncatedFlag(t *testing.T) {
+	cases := []struct {
+		name        string
+		finish      string
+		wantTruncat bool
+	}{
+		{"content_filter", "content_filter", true},
+		{"length", "length", true},
+		{"stop", "stop", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				writeSSE(w, `{"choices":[{"delta":{"content":"ok"}}]}`)
+				writeSSE(w, `{"choices":[{"delta":{},"finish_reason":"`+tc.finish+`"}]}`)
+				writeSSE(w, "[DONE]")
+			}))
+			defer srv.Close()
+
+			c := New(srv.URL, "k", "m")
+			res, err := c.Chat(context.Background(), "sys", "user")
+			if err != nil {
+				t.Fatalf("finish_reason %s should not be fatal: %v", tc.finish, err)
+			}
+			if res.Text != "ok" {
+				t.Fatalf("text = %q, want %q", res.Text, "ok")
+			}
+			if res.Truncated != tc.wantTruncat {
+				t.Fatalf("Truncated = %v, want %v", res.Truncated, tc.wantTruncat)
+			}
+		})
+	}
+}
+
+func TestChatTruncatedFlagInAuditEvent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		writeSSE(w, `{"choices":[{"delta":{"content":"ok"}}]}`)
-		writeSSE(w, `{"choices":[{"delta":{},"finish_reason":"content_filter"}]}`)
+		writeSSE(w, `{"choices":[{"delta":{},"finish_reason":"length"}]}`)
 		writeSSE(w, "[DONE]")
 	}))
 	defer srv.Close()
 
-	c := New(srv.URL, "k", "m")
-	res, err := c.Chat(context.Background(), "sys", "user")
-	if err != nil {
-		t.Fatalf("content_filter should not be fatal: %v", err)
+	var events []AuditEvent
+	c := New(srv.URL, "k", "m", WithAudit(func(ctx context.Context, e AuditEvent) {
+		events = append(events, e)
+	}))
+	if _, err := c.Chat(context.Background(), "sys", "user"); err != nil {
+		t.Fatalf("chat: %v", err)
 	}
-	if res.Text != "ok" {
-		t.Fatalf("text = %q, want %q", res.Text, "ok")
+	if len(events) != 1 || !events[0].Truncated {
+		t.Fatalf("audit events = %+v, want one truncated event", events)
 	}
 }
 

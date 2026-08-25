@@ -2,6 +2,8 @@ package llmkit
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -55,13 +57,21 @@ func TestOptionsApplied(t *testing.T) {
 	}
 }
 
-func TestWithLabelTagsLogLines(t *testing.T) {
-	c := New("http://localhost:11434/v1", "k", "m", WithLabel("eval"))
-	if got := c.tag("Chat"); got != "llmkit Chat [eval]" {
-		t.Errorf("tag = %q, want %q", got, "llmkit Chat [eval]")
+func TestWithLabelInAuditEvent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeSSE(w, `{"choices":[{"delta":{"content":"ok"}}]}`)
+		writeSSE(w, "[DONE]")
+	}))
+	defer srv.Close()
+
+	var labels []string
+	c := New(srv.URL, "k", "m", WithLabel("eval"),
+		WithAudit(func(ctx context.Context, e AuditEvent) { labels = append(labels, e.Label) }))
+	if _, err := c.Chat(context.Background(), "sys", "user"); err != nil {
+		t.Fatalf("chat: %v", err)
 	}
-	c2 := New("http://localhost:11434/v1", "k", "m")
-	if got := c2.tag("ChatHistory"); got != "llmkit ChatHistory" {
-		t.Errorf("unlabeled tag = %q, want %q", got, "llmkit ChatHistory")
+	if len(labels) != 1 || labels[0] != "eval" {
+		t.Fatalf("labels = %v, want one \"eval\"", labels)
 	}
 }

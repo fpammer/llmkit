@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -72,17 +71,15 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 	var stalled atomic.Bool
 	resp, err := c.http.Do(req.WithContext(sctx))
 	if err != nil {
-		log.Printf("%s: model=%s http do: %v", c.tag(method), c.model, err)
 		err = fmt.Errorf("llmkit http: %w", err)
-		c.auditCall(ctx, method, nil, time.Since(start), err)
+		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
-		log.Printf("%s: model=%s status=%d body=%s", c.tag(method), c.model, resp.StatusCode, truncate(string(body), 500))
 		err = fmt.Errorf("llmkit api status %d: %s", resp.StatusCode, truncate(string(body), 500))
-		c.auditCall(ctx, method, nil, time.Since(start), err)
+		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
 
@@ -123,14 +120,12 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 		var chunk wireStreamChunk
 		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
 			if stalled.Load() {
-				log.Printf("%s: model=%s stalled (no data for %s)", c.tag(method), c.model, c.stall)
 				err = fmt.Errorf("llmkit stalled (no data for %s): partial line: %w", c.stall, err)
-				c.auditCall(ctx, method, nil, time.Since(start), err)
+				c.auditCall(ctx, method, nil, time.Since(start), false, err)
 				return Result{}, err
 			}
-			log.Printf("%s: model=%s parse chunk: %v", c.tag(method), c.model, err)
 			err = fmt.Errorf("parse stream chunk: %w", err)
-			c.auditCall(ctx, method, nil, time.Since(start), err)
+			c.auditCall(ctx, method, nil, time.Since(start), false, err)
 			return Result{}, err
 		}
 		if chunk.Error != nil {
@@ -141,9 +136,8 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 			if msg == "" {
 				msg = "unknown api error"
 			}
-			log.Printf("%s: model=%s api error: %s", c.tag(method), c.model, msg)
 			err = fmt.Errorf("llmkit error: %s", msg)
-			c.auditCall(ctx, method, nil, time.Since(start), err)
+			c.auditCall(ctx, method, nil, time.Since(start), false, err)
 			return Result{}, err
 		}
 		if chunk.Usage != nil {
@@ -158,45 +152,32 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 				}
 			}
 			if content.Len() > maxOutputBytes {
-				log.Printf("%s: model=%s output exceeded %d bytes", c.tag(method), c.model, maxOutputBytes)
 				err = fmt.Errorf("llmkit output exceeded %d bytes", maxOutputBytes)
-				c.auditCall(ctx, method, nil, time.Since(start), err)
+				c.auditCall(ctx, method, nil, time.Since(start), false, err)
 				return Result{}, err
 			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		if stalled.Load() {
-			log.Printf("%s: model=%s stalled (no data for %s)", c.tag(method), c.model, c.stall)
 			err = fmt.Errorf("llmkit stalled (no data for %s): %w", c.stall, err)
 		} else {
-			log.Printf("%s: model=%s read stream: %v", c.tag(method), c.model, err)
 			err = fmt.Errorf("read stream: %w", err)
 		}
-		c.auditCall(ctx, method, nil, time.Since(start), err)
+		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
 	out := content.String()
 	if strings.TrimSpace(out) == "" {
-		log.Printf("%s: model=%s returned empty response", c.tag(method), c.model)
 		err = fmt.Errorf("llmkit returned empty response")
-		c.auditCall(ctx, method, nil, time.Since(start), err)
+		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
 	if !sawDone && !sawFinish {
-		log.Printf("%s: model=%s stream ended without [DONE]/finish_reason", c.tag(method), c.model)
 		err = fmt.Errorf("llmkit stream ended without [DONE]/finish_reason (output may be truncated)")
-		c.auditCall(ctx, method, nil, time.Since(start), err)
+		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
-	if truncated {
-		log.Printf("%s: model=%s output truncated by token limit or filter", c.tag(method), c.model)
-	}
-	if usage != nil {
-		log.Printf("%s: model=%s prompt_tokens=%d completion_tokens=%d total_tokens=%d cached_tokens=%d cache_miss_tokens=%d duration=%s", c.tag(method), c.model, usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens, usage.CachedTokens, usage.CacheMissTokens, time.Since(start))
-	} else {
-		log.Printf("%s: model=%s duration=%s (no usage data)", c.tag(method), c.model, time.Since(start))
-	}
-	c.auditCall(ctx, method, usage, time.Since(start), nil)
-	return Result{Text: out, Usage: usage}, nil
+	c.auditCall(ctx, method, usage, time.Since(start), truncated, nil)
+	return Result{Text: out, Usage: usage, Truncated: truncated}, nil
 }
