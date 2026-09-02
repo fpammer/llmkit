@@ -199,16 +199,17 @@ func TestChatStreamRequestFields(t *testing.T) {
 
 func TestChatEmptyStreamIsError(t *testing.T) {
 	cases := []struct {
-		name   string
-		events []string
+		name    string
+		events  []string
+		wantErr string
 	}{
 		{"choices but no content", []string{
 			`{"choices":[{"delta":{}}]}`,
 			`{"choices":[{"delta":{},"finish_reason":"stop"}]}`,
 			"[DONE]",
-		}},
-		{"no choices at all", []string{`{"choices":[]}`, "[DONE]"}},
-		{"stream ends without DONE after keep-alive only", []string{": ping"}},
+		}, "llmkit returned empty response"},
+		{"no choices at all", []string{`{"choices":[]}`, "[DONE]"}, "llmkit returned empty response"},
+		{"stream ends without DONE after keep-alive only", []string{": ping"}, "llmkit stream ended without"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -230,8 +231,8 @@ func TestChatEmptyStreamIsError(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected error, got output %q", res.Text)
 			}
-			if !strings.Contains(err.Error(), "llmkit returned empty response") {
-				t.Fatalf("err = %v, want empty-response error", err)
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("err = %v, want %q", err, tc.wantErr)
 			}
 		})
 	}
@@ -402,6 +403,29 @@ func TestChatTruncatedAtEOFFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "without [DONE]/finish_reason") {
 		t.Fatalf("err = %v, want truncation error", err)
+	}
+}
+
+func TestChatStreamTruncatedEmptyReportsTruncation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		// Stream that sends reasoning only, then cuts with no [DONE] or finish_reason
+		writeSSE(w, `{"choices":[{"delta":{"reasoning_content":"thinking..."}}]}`)
+		writeSSE(w, `{"choices":[{"delta":{"reasoning_content":"more..."}}]}`)
+		// EOF — no [DONE], no finish_reason
+	}))
+	defer srv.Close()
+
+	c := New(srv.URL, "k", "m")
+	res, err := c.Chat(context.Background(), "sys", "user")
+	if err == nil {
+		t.Fatalf("expected error, got output %q", res.Text)
+	}
+	if strings.Contains(err.Error(), "returned empty response") {
+		t.Fatalf("should report truncation, not empty response: %v", err)
+	}
+	if !strings.Contains(err.Error(), "stream ended without") {
+		t.Fatalf("should report stream-ended-without: %v", err)
 	}
 }
 

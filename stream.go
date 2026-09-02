@@ -167,14 +167,17 @@ func (c *HTTPClient) doStream(ctx context.Context, method string, msgs []wireMes
 		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
-	out := content.String()
-	if strings.TrimSpace(out) == "" {
-		err = fmt.Errorf("llmkit returned empty response")
+	// Check for truncation first: a stream that ended without [DONE] or
+	// finish_reason was cut mid-flight, even if no content was produced
+	// (e.g. reasoning-only stream killed by a proxy idle timeout).
+	if !sawDone && !sawFinish {
+		err = fmt.Errorf("llmkit stream ended without [DONE]/finish_reason (output may be truncated)")
 		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
-	if !sawDone && !sawFinish {
-		err = fmt.Errorf("llmkit stream ended without [DONE]/finish_reason (output may be truncated)")
+	out := content.String()
+	if strings.TrimSpace(out) == "" {
+		err = fmt.Errorf("llmkit returned empty response")
 		c.auditCall(ctx, method, nil, time.Since(start), false, err)
 		return Result{}, err
 	}
